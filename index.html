@@ -296,9 +296,9 @@ footer a{color:var(--muted)}
     if (!validar()) return;
     const i = Q.indexOf(cur);
     if (cur !== "q8") { show(Q[i+1]); return; }
-    endform();
     const q = document.querySelector('[data-key="pacote"] .opt.sel').dataset.q;
-    if (q === "1") { D.qualificacao = "qualificado"; D.status = "concordou com os valores"; track("Lead", {content_name:"harmonizacao"}); salvar(); show("final"); }
+    // EndForm só conta para quem concorda com os valores
+    if (q === "1") { endform(); D.qualificacao = "qualificado"; D.status = "concordou com os valores"; track("Lead", {content_name:"harmonizacao"}); salvar(); show("final"); }
     else { D.status = "não concordou com os valores"; show("agradecimento"); }
   }
 
