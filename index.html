@@ -237,6 +237,7 @@ footer a{color:var(--muted)}
 
   // origem do clique: UTMs e click IDs
   const P = new URLSearchParams(location.search);
+  const PV = P.get("ver") === "md";
   const origem = {};
   ["utm_source","utm_medium","utm_campaign","utm_content","utm_term","fbclid","gclid"].forEach(k => { if (P.get(k)) origem[k] = P.get(k); });
   try { const prev = JSON.parse(localStorage.getItem("md_origem") || "{}"); for (const k in prev) if (!origem[k]) origem[k] = prev[k]; localStorage.setItem("md_origem", JSON.stringify(origem)); } catch(e) {}
@@ -245,7 +246,7 @@ footer a{color:var(--muted)}
               pagina: location.href.split("?")[0], dispositivo: /Mobile|Android|iPhone/i.test(navigator.userAgent) ? "celular" : "computador" };
 
   // pixel
-  if (C.PIXEL_ID) {
+  if (C.PIXEL_ID && !PV) {
     !function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');
     fbq('init', C.PIXEL_ID); fbq('track', 'PageView');
   }
@@ -262,10 +263,12 @@ footer a{color:var(--muted)}
       respostas: { "Perfil": D.perfil.join(", "), "Procedimentos": D.procedimentos.join(", "), "Anúncios hoje": D.anuncios, "Faturamento mensal": D.faturamento, ["Valores (gestão a partir de " + C.GESTAO_DESDE + " + mínimo " + C.VERBA_MINIMA + " em anúncios)"]: D.pacote, "Dispositivo": D.dispositivo } };
   }
   function salvar(){
+    if (PV) return;
     fetch(C.API + "/api/p/lead", { method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body: JSON.stringify(payload()), keepalive:true }).catch(()=>{});
   }
 
   let cur = "welcome"; const HIST = [];
+  let validar;
   let show = function(step, voltando){
     if (!voltando && step !== cur) HIST.push(cur);
     cur = step;
@@ -277,7 +280,7 @@ footer a{color:var(--muted)}
     const f = document.querySelector('.step.on input'); if (f) setTimeout(() => f.focus({preventScroll:true}), 250);
   }
 
-  function validar(){
+  validar = function(){
     const ok = {
       q1: D.nome.trim().split(/\s+/).filter(Boolean).length >= 2,
       q2: D.whatsapp.replace(/\D/g,"").length >= 10,
@@ -334,6 +337,24 @@ footer a{color:var(--muted)}
     return `https://wa.me/${C.WHATSAPP}?text=${encodeURIComponent(t)}`;
   }
   ["#waBtn2"].forEach(s => $(s).addEventListener("click", e => { e.currentTarget.href = waLink(); if (D.qualificacao === "qualificado" && D.status.indexOf("whatsapp") < 0) { D.status += " + chamou no whatsapp"; salvar(); track("Contact"); } }));
+
+  // MODO VISUALIZADOR (?ver=md): navega por todas as telas sem gravar nada no CRM nem no pixel
+  if (PV) {
+    const css = document.createElement("style");
+    css.textContent = "#pvbar{position:fixed;left:0;right:0;bottom:0;z-index:99;background:#111827;color:#fff;font:600 12px Manrope,system-ui,sans-serif;padding:8px 10px;box-shadow:0 -6px 20px rgba(0,0,0,.35)}#pvbar .t{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;color:#fbbf24;letter-spacing:.04em}#pvbar .l{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}#pvbar button{flex:none;border:1px solid #374151;background:#1f2937;color:#e5e7eb;border-radius:8px;padding:7px 10px;font:600 12px inherit;cursor:pointer}#pvbar button.on{background:#fbbf24;color:#111827;border-color:#fbbf24}body{padding-bottom:96px}";
+    document.head.appendChild(css);
+    const bar = document.createElement("div"); bar.id = "pvbar";
+    const passos = [...document.querySelectorAll(".step")].map(s => s.dataset.step);
+    const nomes = {welcome:"Abertura", explica:"Explicação", orientacao:"Alinhamento", agradecimento:"Recusou", final:"Final"};
+    bar.innerHTML = '<div class="t"><span>MODO VISUALIZADOR · nada é salvo</span><span id="pvnome"></span></div><div class="l">' +
+      passos.map(p => `<button data-pv="${p}">${nomes[p] || p.replace("q","P")}</button>`).join("") + "</div>";
+    document.body.appendChild(bar);
+    bar.addEventListener("click", e => { const b = e.target.closest("[data-pv]"); if (b) show(b.dataset.pv); });
+    const _pv = show; show = function(step, v){ _pv(step, v); bar.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.pv === step)); $("#pvnome").textContent = step; const bt = bar.querySelector('[data-pv="' + step + '"]'); if (bt) bt.scrollIntoView({inline:"center", block:"nearest"}); };
+    // libera o "Avançar" mesmo com a tela vazia
+    const _val = validar; validar = function(){ _val(); $("#next").disabled = false; return true; };
+    show("welcome");
+  }
 })();
 </script>
 </body>
